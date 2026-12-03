@@ -1,0 +1,1399 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>여행 계획 에이전트 - UT 조건 C 프로토타입</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Wanted Montage 공식 서체: Pretendard & Wanted Sans -->
+  <link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" />
+  <link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/wanteddev/wanted-sans@v1.0.3/packages/wanted-sans/fonts/webfonts/variable/split/WantedSansVariable.min.css" />
+  <style>
+    :root {
+      --primary-normal: #0066FF;
+      --primary-strong: #0052CC;
+      --primary-heavy: #003E99;
+      --primary-subtle: #EBF3FF;
+      --primary-border: #B8D6FF;
+
+      --label-normal: #171719;
+      --label-strong: #000000;
+      --label-neutral: #37383C;
+      --label-alternative: #878A93;
+      --label-assistive: #AEB0B6;
+
+      --bg-normal: #FFFFFF;
+      --bg-alternative: #F7F7F8;
+      --fill-normal: #F4F4F5;
+      --fill-strong: #E8E9EB;
+
+      --line-normal: #E1E2E4;
+      --line-alternative: #ECECED;
+
+      --status-positive: #00BF40;
+      --status-positive-bg: #E5F9EC;
+      --status-cautionary: #FF9200;
+      --status-cautionary-bg: #FFF4E5;
+      --status-negative: #FF4242;
+      --status-negative-bg: #FFECEC;
+    }
+
+    html {
+      font-size: 17.5px;
+    }
+
+    body {
+      font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+      background-color: var(--bg-alternative);
+      color: var(--label-normal);
+      letter-spacing: -0.02em;
+      margin: 0;
+      padding: 0;
+      -webkit-font-smoothing: antialiased;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    .font-display {
+      font-family: 'Wanted Sans Variable', 'Wanted Sans', 'Pretendard', sans-serif;
+      letter-spacing: -0.025em;
+    }
+
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+
+    input[type="range"].montage-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      background: transparent;
+      cursor: pointer;
+    }
+    input[type="range"].montage-slider::-webkit-slider-runnable-track {
+      height: 6px;
+      border-radius: 999px;
+      background: var(--fill-strong);
+    }
+    input[type="range"].montage-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      height: 22px;
+      width: 22px;
+      border-radius: 50%;
+      background: #FFFFFF;
+      border: 2px solid var(--primary-normal);
+      box-shadow: 0 2px 6px rgba(0, 102, 255, 0.25);
+      margin-top: -8px;
+      transition: transform 0.15s ease;
+    }
+    input[type="range"].montage-slider::-webkit-slider-thumb:hover {
+      transform: scale(1.08);
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+  <!-- Montage Snackbar (Toast) -->
+  <div id="toast-box" class="fixed bottom-6 right-6 z-50 hidden">
+    <div class="bg-[#171719] text-white text-xs font-semibold px-4 py-3 rounded-[12px] shadow-lg flex items-center gap-2.5 border border-white/10">
+      <span class="w-4 h-4 rounded-full bg-[#0066FF] text-white text-[10px] flex items-center justify-center font-bold">✓</span>
+      <span id="toast-msg">알림</span>
+    </div>
+  </div>
+
+  <!-- 노트북 듀얼 패널 레이아웃 -->
+  <div id="app" class="flex-1 flex flex-col lg:flex-row min-h-screen"></div>
+
+  <!-- Montage Popup Root -->
+  <div id="modal-root"></div>
+
+  <script>
+    // =========================================================================
+    // 1. 큐레이션 데이터 & 설문 문항 정의
+    // =========================================================================
+    const DESTINATIONS = {
+      overseas: [
+        {
+          id: 'tokyo',
+          name: '도쿄',
+          badgeName: '도쿄',
+          sub: '도쿄 시부야·긴자·아사쿠사',
+          region: '일본',
+          photo: 'https://images.unsplash.com/photo-1540959733332-eab4deabeeaf?auto=format&fit=crop&w=600&q=80'
+        },
+        {
+          id: 'osaka',
+          name: '오사카',
+          badgeName: '오사카',
+          sub: '도톤보리·우메다·교토 근교',
+          region: '일본',
+          photo: 'https://images.unsplash.com/photo-1590559899731-a382839e5549?auto=format&fit=crop&w=600&q=80'
+        },
+        {
+          id: 'fukuoka',
+          name: '후쿠오카',
+          badgeName: '후쿠오카',
+          sub: '하카타·텐진·오호리 공원·유후인',
+          region: '일본',
+          photo: 'https://images.unsplash.com/photo-1578469645742-46cae010e5d4?auto=format&fit=crop&w=600&q=80'
+        },
+        {
+          id: 'paris',
+          name: '파리',
+          badgeName: '파리',
+          sub: '마레지구·몽마르트·센강 산책',
+          region: '유럽',
+          photo: 'https://images.unsplash.com/photo-1502602898657-3e91760cbb34?auto=format&fit=crop&w=600&q=80'
+        },
+        {
+          id: 'bangkok',
+          name: '방콕',
+          badgeName: '방콕',
+          sub: '통로·아리 로컬 카페·짜오프라야',
+          region: '동남아시아',
+          photo: 'https://images.unsplash.com/photo-1508009603885-50cf7c579365?auto=format&fit=crop&w=600&q=80'
+        },
+        {
+          id: 'taipei',
+          name: '타이베이',
+          badgeName: '타이베이',
+          sub: '융캉제·화산1914·지우펀',
+          region: '중화/중국',
+          photo: 'https://images.unsplash.com/photo-1470004914212-05527e49370b?auto=format&fit=crop&w=600&q=80'
+        }
+      ],
+      domestic: [
+        {
+          id: 'busan',
+          name: '부산',
+          badgeName: '부산',
+          sub: '해운대·전포 카페거리·영도 흰여울',
+          region: '경상',
+          photo: 'https://images.unsplash.com/photo-1538485399081-7191377e8241?auto=format&fit=crop&w=600&q=80'
+        },
+        {
+          id: 'jeju',
+          name: '제주',
+          badgeName: '제주',
+          sub: '애월·성산·서귀포 로컬 골목',
+          region: '제주',
+          photo: 'https://images.unsplash.com/photo-1596402184320-417e7178b2cd?auto=format&fit=crop&w=600&q=80'
+        },
+        {
+          id: 'seongsu',
+          name: '서울 성수·을지로',
+          badgeName: '서울 성수',
+          sub: '성수동·서울숲·을지로 힙지로',
+          region: '수도권',
+          photo: 'https://images.unsplash.com/photo-1517154421773-0529f29ea451?auto=format&fit=crop&w=600&q=80'
+        },
+        {
+          id: 'gyeongju',
+          name: '경주',
+          badgeName: '경주',
+          sub: '황리단길·대릉원·동궁과 월지',
+          region: '경상',
+          photo: 'https://images.unsplash.com/photo-1610375229632-c7158c35a537?auto=format&fit=crop&w=600&q=80'
+        }
+      ]
+    };
+
+    const DEPARTURES = [
+      { id: 'ICN', name: '인천', sub: '인천국제공항 (ICN) 출발' },
+      { id: 'GMP', name: '김포', sub: '김포국제공항 (GMP) 출발' },
+      { id: 'PUS', name: '부산(김해)', sub: '김해국제공항 (PUS) 출발' },
+      { id: 'CJU', name: '제주', sub: '제주국제공항 (CJU) 출발' }
+    ];
+
+    const COMPANIONS = ['혼자', '친구와', '연인과', '배우자와', '아이와', '부모님과'];
+    const VIBES = [
+      '체험·액티비티',
+      'SNS 핫플레이스',
+      '자연과 함께',
+      '유명 관광지는 필수',
+      '여유롭게 힐링',
+      '문화·예술·역사',
+      '여행지 느낌 물씬',
+      '쇼핑은 열정적으로',
+      '관광보다 먹방'
+    ];
+
+    const SURVEY_ITEMS = [
+      { id: 'soa_1', text: '최종 완성된 여행 일정이 AI가 아닌 ‘내가 직접 만든 내 일정’처럼 느껴졌다.' },
+      { id: 'soa_2', text: '일정을 구성하는 과정에서 내가 원하는 대로 선택하고 통제할 수 있었다.' },
+      { id: 'soa_3', text: '추천된 장소 중 마음에 들지 않는 선택지를 걸러내고 확정하는 과정이 주도적이었다.' },
+      { id: 'ser_1', text: '내가 미처 검색하지 못했을 의외의 로컬 장소나 새로운 경험을 발견할 수 있을 것 같다.' },
+      { id: 'ser_2', text: '추천 알고리즘이 뻔한 유명 관광지 외에 우연한 발견의 즐거움을 주었다.' },
+      { id: 'ser_3', text: '계획에 얽매이지 않고 현지 분위기를 탐색할 수 있는 유연성이 느껴졌다.' },
+      { id: 'eff_1', text: '여행 일정을 처음부터 끝까지 짜는 데 드는 시간과 수고가 크게 줄어들었다.' },
+      { id: 'eff_2', text: '에이전트가 제안한 동선과 추천 근거가 납득이 되고 신뢰할 수 있었다.' },
+      { id: 'sat_1', text: '실제 다음 해외여행을 준비할 때 이 방식의 여행 계획 에이전트를 사용하고 싶다.' },
+      { id: 'sat_2', text: '전반적인 여행 계획 수립 경험에 매우 만족한다.' }
+    ];
+
+    // =========================================================================
+    // 2. 실험 상태 & 행동 로그 스토어 (조건 C 전용)
+    // =========================================================================
+    const urlParams = new URLSearchParams(window.location.search);
+    const DEFAULT_WEBHOOK_URL = 'https://script.google.com/macros/s/AKfycbx8t6KZqv5IsZFyYIMoL0xjAa8VnA5QU2pU65xko5CTfvRI5xAfS97e0VXlLEKyeSg3hQ/exec';
+    const initialWebhookUrl = urlParams.get('webhook')
+      ? decodeURIComponent(urlParams.get('webhook'))
+      : (localStorage.getItem('ut_google_webhook') || DEFAULT_WEBHOOK_URL);
+
+    const state = {
+      condition: 'C', // 조건 C 전용 고정
+      googleWebhookUrl: initialWebhookUrl,
+      isSubmittingSurvey: false,
+      hasEnteredName: false,
+      participantName: '',
+      leftTab: 'tasks', // 'tasks' | 'survey'
+      screen: 'landing', // 'landing' | 'dest' | 'date' | 'departure' | 'companion' | 'vibe' | 'copilot' | 'result'
+      destTab: 'overseas',
+      searchQuery: '',
+      selectedDest: '후쿠오카',
+      selectedDeparture: '인천',
+      startDate: new Date(2026, 10, 17),
+      endDate: new Date(2026, 10, 21),
+      calendarMonth: 10,
+      isDraggingCalendar: false,
+      dragAnchorDate: null,
+      companions: ['혼자'],
+      vibes: ['여행지 느낌 물씬', '관광보다 먹방'],
+      serendipityPercent: 30,
+      hasAdjustedSlider: false,
+      revealedHintsMap: {},
+      activeDay: 1,
+      itineraryDays: [],
+      elapsedSec: 0,
+      timerRunning: false,
+      telemetry: {
+        dismissCount: 0,
+        confirmCount: 0,
+        serendipityViews: 0
+      },
+      surveyAnswers: {},
+      surveySubmitted: false
+    };
+
+    // =========================================================================
+    // 3. 유틸리티 & 타이머 & 웰컴 닉네임 게이트
+    // =========================================================================
+    function showToast(msg) {
+      const box = document.getElementById('toast-box');
+      const text = document.getElementById('toast-msg');
+      if (!box || !text) return;
+      text.textContent = msg;
+      box.classList.remove('hidden');
+      clearTimeout(window.__toastTimer);
+      window.__toastTimer = setTimeout(() => {
+        box.classList.add('hidden');
+      }, 2800);
+    }
+
+    function formatDateDot(d) {
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, '0');
+      const day = String(d.getDate()).padStart(2, '0');
+      return `${y}.${m}.${day}`;
+    }
+
+    function getTotalDays() {
+      const ms = 1000 * 60 * 60 * 24;
+      const u1 = Date.UTC(state.startDate.getFullYear(), state.startDate.getMonth(), state.startDate.getDate());
+      const u2 = Date.UTC(state.endDate.getFullYear(), state.endDate.getMonth(), state.endDate.getDate());
+      return Math.max(1, Math.round((u2 - u1) / ms) + 1);
+    }
+
+    function getDurationLabel() {
+      const d = getTotalDays();
+      return d === 1 ? '당일치기' : `${d - 1}박 ${d}일`;
+    }
+
+    function formatElapsed(sec) {
+      const m = String(Math.floor(sec / 60)).padStart(2, '0');
+      const s = String(sec % 60).padStart(2, '0');
+      return `${m}:${s}`;
+    }
+
+    setInterval(() => {
+      if (state.timerRunning) {
+        state.elapsedSec += 1;
+        const timerEl = document.getElementById('ut-timer-display');
+        if (timerEl) timerEl.textContent = formatElapsed(state.elapsedSec);
+      }
+    }, 1000);
+
+    function startUTSession() {
+      const inputEl = document.getElementById('welcome-name-input');
+      const rawName = inputEl ? inputEl.value.trim() : state.participantName.trim();
+      if (!rawName) {
+        showToast('참여하실 닉네임 또는 이름을 입력해 주세요.');
+        if (inputEl) inputEl.focus();
+        return;
+      }
+      state.participantName = rawName;
+      state.hasEnteredName = true;
+      state.elapsedSec = 0;
+      state.timerRunning = true;
+      closeModal();
+      render();
+      showToast(`${rawName}님, 테스트가 시작되었습니다!`);
+    }
+
+    function closeModal() {
+      const modalRoot = document.getElementById('modal-root');
+      if (modalRoot) modalRoot.innerHTML = '';
+    }
+
+    function renderWelcomeGate() {
+      const modalRoot = document.getElementById('modal-root');
+      if (!modalRoot) return;
+      modalRoot.innerHTML = `
+        <div class="fixed inset-0 z-50 bg-[#171719]/60 backdrop-blur-xs flex items-center justify-center p-4">
+          <div class="bg-white w-full max-w-[440px] rounded-[24px] border border-[#E1E2E4] shadow-2xl p-7 space-y-5">
+            <div class="space-y-2">
+              <span class="inline-block text-[11px] font-bold px-2.5 py-1 rounded-[7px] bg-[#EBF3FF] text-[#0066FF]">
+                AI 여행 계획 에이전트 사용성 테스트
+              </span>
+              <h2 class="font-display text-xl font-extrabold text-[#171719] leading-snug">
+                테스트 시작 전,<br/>닉네임 또는 이름을 입력해 주세요
+              </h2>
+              <p class="text-[13.5px] text-[#878A93] leading-relaxed">
+                입력하신 이름은 프로토타입 화면 개인화 및 설문 응답 매칭에만 사용됩니다.
+              </p>
+            </div>
+
+            <div class="space-y-2">
+              <label class="block text-xs font-bold text-[#37383C]">참가자 닉네임 / 이름</label>
+              <input
+                id="welcome-name-input"
+                type="text"
+                value="${state.participantName}"
+                onkeydown="if(event.key==='Enter') startUTSession();"
+                placeholder="예: 김리한 또는 리한"
+                autofocus
+                class="w-full px-4 py-3.5 rounded-[14px] bg-[#F7F7F8] border border-[#E1E2E4] text-[15px] font-semibold text-[#171719] focus:outline-none focus:bg-white focus:border-[#0066FF]"
+              />
+            </div>
+
+            <button
+              onclick="startUTSession()"
+              class="w-full py-4 rounded-[14px] bg-[#0066FF] hover:bg-[#0052CC] text-white text-[15px] font-bold shadow-sm transition"
+            >
+              UT 시작하기
+            </button>
+          </div>
+        </div>
+      `;
+    }
+
+    // =========================================================================
+    // 4. 좌측 패널 (조건 C 전용 UT 태스크 가이드 & 사후 설문)
+    // =========================================================================
+    function getTasksForConditionC() {
+      return [
+        {
+          num: '01',
+          title: '여행 조건 입력',
+          desc: '후쿠오카 11월 17일-21일까지 일정, 여행 출발지 ‘인천’선택, ‘동행 및 스타일’은 자유롭게 선택하세요.',
+          done: ['copilot', 'result'].includes(state.screen)
+        },
+        {
+          num: '02',
+          title: '우연한 발견 여백 비율 설정하기',
+          desc: '4/4 단계에서 ‘즉흥 산책 · 우연한 발견 여백 비율’ 슬라이더를 원하는 비율(예: 20~50%)로 조절한 뒤 일정을 생성하세요.',
+          done: state.screen === 'result'
+        },
+        {
+          num: '03',
+          title: '비워둔 여백 시간 및 산책 힌트 확인하기',
+          desc: '타임라인에 배치된 [우연한 발견 여백 시간] 블록의 [현지 산책 힌트 살짝 보기]를 눌러 로컬 탐색 단서를 확인하세요.',
+          done: state.telemetry.serendipityViews >= 1
+        },
+        {
+          num: '04',
+          title: '식사 후보 직접 제외 및 확정하기',
+          desc: '점심·저녁 후보 카드에서 마음에 들지 않는 곳은 [제외]하고 원하는 장소를 [확정]해 일정을 완성하세요.',
+          done: state.telemetry.confirmCount >= 1
+        }
+      ];
+    }
+
+    function renderLeftPanel() {
+      const isSurveyFocused = state.leftTab === 'survey';
+      const tasks = getTasksForConditionC();
+      const displayName = state.participantName || '참가자';
+
+      return `
+        <aside class="${
+          isSurveyFocused
+            ? 'w-full max-w-[760px] mx-auto my-6 rounded-[24px] border border-[#E1E2E4] shadow-sm'
+            : 'w-full lg:w-[460px] xl:w-[490px] border-b lg:border-b-0 lg:border-r border-[#E1E2E4] shrink-0'
+        } bg-white flex flex-col justify-between">
+          <div>
+            <!-- 상단 헤더 -->
+            <div class="px-6 py-4 border-b border-[#ECECED] flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2.5">
+                <span class="w-2.5 h-2.5 rounded-full bg-[#0066FF]"></span>
+                <span class="font-display text-sm font-extrabold text-[#171719]">
+                  ${displayName}님 사용성 테스트
+                </span>
+              </div>
+
+              <div class="flex items-center gap-2">
+                <div class="px-2.5 py-1 rounded-[8px] bg-[#F4F4F5] text-xs font-mono font-bold text-[#37383C]">
+                  ⏱ <span id="ut-timer-display">${formatElapsed(state.elapsedSec)}</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- 탭 1: UT 태스크 가이드 -->
+            ${state.leftTab === 'tasks' ? `
+              <div class="p-6 space-y-4">
+                <div class="p-4 rounded-[16px] bg-[#F7F7F8] border border-[#ECECED] space-y-1">
+                  <div class="text-xs font-bold text-[#0066FF]">참가자 미션 안내</div>
+                  <p class="text-[14.5px] text-[#171719] font-medium leading-relaxed">
+                    우측 모바일 화면을 실제 앱처럼 조작하며 아래 순서대로 여행 일정을 완성해 주세요.
+                  </p>
+                </div>
+
+                <div class="space-y-3">
+                  ${tasks.map((t) => `
+                    <div class="p-4 rounded-[16px] border ${
+                      t.done ? 'bg-[#EBF3FF]/45 border-[#B8D6FF]' : 'bg-white border-[#E1E2E4]'
+                    } space-y-1.5">
+                      <div class="flex items-center justify-between">
+                        <span class="text-xs font-extrabold ${t.done ? 'text-[#0066FF]' : 'text-[#878A93]'}">
+                          TASK ${t.num}
+                        </span>
+                        <span class="text-xs font-bold ${t.done ? 'text-[#00BF40]' : 'text-[#AEB0B6]'}">
+                          ${t.done ? '✓ 완료됨' : '진행 대기'}
+                        </span>
+                      </div>
+                      <div class="text-[15.5px] font-bold text-[#171719]">${t.title}</div>
+                      <p class="text-[14px] text-[#37383C] leading-relaxed">${t.desc}</p>
+                    </div>
+                  `).join('')}
+                </div>
+              </div>
+            ` : ''}
+
+            <!-- 탭 2: 사후 설문 -->
+            ${state.leftTab === 'survey' ? `
+              <div class="p-6 sm:p-8 space-y-6">
+                ${state.surveySubmitted ? `
+                  <div class="py-16 text-center space-y-3">
+                    <div class="w-14 h-14 rounded-full bg-[#EBF3FF] text-[#0066FF] text-2xl font-extrabold flex items-center justify-center mx-auto">
+                      ✓
+                    </div>
+                    <h2 class="font-display text-2xl font-extrabold text-[#171719]">
+                      참여해주셔서 감사합니다
+                    </h2>
+                    <p class="text-[15px] text-[#878A93]">
+                      응답이 정상적으로 기록되었습니다. 창을 닫으셔도 좋습니다.
+                    </p>
+                  </div>
+                ` : `
+                  <div class="flex items-center justify-between border-b border-[#ECECED] pb-4">
+                    <div>
+                      <h2 class="font-display text-xl font-extrabold text-[#171719]">사용 경험 사후 설문</h2>
+                      <p class="text-[14px] text-[#878A93] mt-1">
+                        방금 경험하신 여행 일정 만들기 과정을 떠올리며 각 문항에 응답해 주세요. (1: 전혀 그렇지 않다 ~ 7: 매우 그렇다)
+                      </p>
+                    </div>
+                    <button
+                      onclick="state.leftTab='tasks'; render();"
+                      class="px-3 py-1.5 rounded-[10px] bg-[#F4F4F5] hover:bg-[#E8E9EB] text-xs font-bold text-[#37383C] shrink-0"
+                    >
+                      ← 앱으로 돌아가기
+                    </button>
+                  </div>
+
+                  <div class="space-y-4">
+                    ${SURVEY_ITEMS.map((item, idx) => {
+                      const val = state.surveyAnswers[item.id];
+                      return `
+                        <div class="p-4 sm:p-5 rounded-[16px] bg-[#F7F7F8] border border-[#ECECED] space-y-3">
+                          <div class="flex items-start gap-2.5">
+                            <span class="text-sm font-extrabold text-[#0066FF] shrink-0 mt-0.5">Q${idx + 1}.</span>
+                            <p class="text-[15.5px] font-semibold text-[#171719] leading-relaxed">${item.text}</p>
+                          </div>
+                          <div class="grid grid-cols-7 gap-1.5 pt-1">
+                            ${[1, 2, 3, 4, 5, 6, 7].map((score) => `
+                              <button
+                                onclick="setSurveyAnswer('${item.id}', ${score})"
+                                class="py-2.5 rounded-[10px] text-sm font-bold border transition ${
+                                  val === score
+                                    ? 'bg-[#0066FF] text-white border-[#0066FF] shadow-xs'
+                                    : 'bg-white text-[#37383C] border-[#E1E2E4] hover:border-[#0066FF]'
+                                }"
+                              >${score}</button>
+                            `).join('')}
+                          </div>
+                          <div class="flex justify-between text-[11px] text-[#878A93] px-0.5">
+                            <span>전혀 그렇지 않다</span>
+                            <span>보통이다</span>
+                            <span>매우 그렇다</span>
+                          </div>
+                        </div>
+                      `;
+                    }).join('')}
+                  </div>
+
+                  <button
+                    onclick="submitSurvey()"
+                    ${state.isSubmittingSurvey ? 'disabled' : ''}
+                    class="w-full py-4 rounded-[14px] bg-[#0066FF] hover:bg-[#0052CC] disabled:bg-[#878A93] text-white text-[15px] font-bold shadow-sm transition"
+                  >
+                    ${state.isSubmittingSurvey ? '응답을 안전하게 저장하는 중...' : '설문 제출하기'}
+                  </button>
+                `}
+              </div>
+            ` : ''}
+          </div>
+
+          <!-- 좌측 하단 설문 전환 버튼 -->
+          ${state.leftTab === 'tasks' ? `
+            <div class="p-6 border-t border-[#ECECED] bg-white">
+              <button
+                onclick="state.leftTab='survey'; render();"
+                class="w-full py-4 rounded-[14px] bg-[#0066FF] hover:bg-[#0052CC] text-white text-[15px] font-bold shadow-sm transition"
+              >
+                UT 완료 후 설문하기 →
+              </button>
+            </div>
+          ` : ''}
+        </aside>
+      `;
+    }
+
+    // =========================================================================
+    // 5. 우측 모바일 프로토타입 화면 렌더링 (조건 C 전용)
+    // =========================================================================
+    function renderRouteMapPreview(dayObj) {
+      const blocks = dayObj?.blocks || [];
+      const polyPts = blocks.map((b) => `${(b.x / 100) * 360},${(b.y / 100) * 145}`).join(' ');
+      return `
+        <div class="relative h-[145px] bg-[#E8F1F8] border-y border-[#E1E2E4] overflow-hidden">
+          <svg class="w-full h-full" viewBox="0 0 360 145" preserveAspectRatio="none">
+            <path d="M0,112 Q120,96 240,122 T360,106 L360,145 L0,145 Z" fill="#C7E2FA" />
+            <path d="M-10,36 L140,62 L260,30 L370,52" stroke="#FFFFFF" stroke-width="5" fill="none" />
+            <path d="M75,0 L110,145 M225,0 L195,145 M305,0 L325,145" stroke="#FFFFFF" stroke-width="3.5" fill="none" />
+            ${blocks.length > 1 ? `<polyline fill="none" stroke="#37383C" stroke-width="2" stroke-dasharray="4,4" points="${polyPts}" />` : ''}
+          </svg>
+          ${blocks.map((b, i) => `
+            <div style="left:${b.x}%; top:${b.y}%;" class="absolute -translate-x-1/2 -translate-y-1/2">
+              <div class="w-6 h-6 rounded-full ${
+                b.type === 'serendipity' ? 'bg-[#FF9200]' : 'bg-[#0066FF]'
+              } text-white text-[11px] font-extrabold flex items-center justify-center border-2 border-white shadow-sm">
+                ${i + 1}
+              </div>
+            </div>
+          `).join('')}
+        </div>
+      `;
+    }
+
+    function renderMonthCalendar() {
+      const m = state.calendarMonth;
+      const daysInMonth = m === 10 ? 30 : 31;
+      const leadingBlanks = m === 10 ? 0 : 2;
+      let cells = '';
+      for (let i = 0; i < leadingBlanks; i++) cells += '<div></div>';
+
+      for (let d = 1; d <= daysInMonth; d++) {
+        const cur = new Date(2026, m, d);
+        const isStart = state.startDate && cur.toDateString() === state.startDate.toDateString();
+        const isEnd = state.endDate && cur.toDateString() === state.endDate.toDateString();
+        const inRange = state.startDate && state.endDate && cur > state.startDate && cur < state.endDate;
+
+        cells += `
+          <button
+            type="button"
+            onmousedown="handleCalDown(${d})"
+            onmouseenter="handleCalEnter(${d})"
+            class="h-9 flex items-center justify-center text-xs font-bold transition ${
+              isStart || isEnd
+                ? 'bg-[#0066FF] text-white rounded-full shadow-xs'
+                : inRange
+                ? 'bg-[#EBF3FF] text-[#0066FF]'
+                : 'text-[#171719] hover:bg-[#F4F4F5] rounded-full'
+            }"
+          >${d}</button>
+        `;
+      }
+      return cells;
+    }
+
+    function renderMobilePrototype() {
+      const userName = state.participantName || '여행자';
+      const currentDayObj = state.itineraryDays.find((d) => d.dayNumber === state.activeDay) || state.itineraryDays[0];
+
+      return `
+        <main class="flex-1 flex items-center justify-center p-4 sm:p-6 bg-[#F7F7F8]">
+          <!-- iPhone 프레임 -->
+          <div class="w-full max-w-[392px] h-[780px] max-h-[88vh] bg-white rounded-[42px] border-[7px] border-[#171719] shadow-2xl overflow-hidden flex flex-col relative">
+            <!-- 상단 노치/상태바 -->
+            <div class="px-6 pt-2.5 pb-1.5 flex items-center justify-between text-[11px] font-bold text-[#171719] bg-white shrink-0">
+              <span>09:41</span>
+              <div class="w-20 h-4 bg-[#171719] rounded-full"></div>
+              <span>5G · 100%</span>
+            </div>
+
+            <!-- SCREEN 1: 랜딩 -->
+            ${state.screen === 'landing' ? `
+              <div class="flex-1 flex flex-col justify-between px-5 pt-4 pb-6 overflow-y-auto no-scrollbar">
+                <div class="flex items-center justify-between">
+                  <span class="text-xs font-extrabold text-[#0066FF] tracking-tight">TRIP AGENT</span>
+                  <button onclick="state.screen='dest'; render();" class="text-xs font-bold text-[#878A93]">도시 전체보기</button>
+                </div>
+
+                <div class="text-center space-y-2 mt-4">
+                  <h2 class="font-display text-[22px] font-extrabold text-[#171719] leading-snug">
+                    <span class="text-[#0066FF]">${userName}님</span>, 어떤 해외여행을<br/>계획 중이세요?
+                  </h2>
+                  <p class="text-xs text-[#878A93] leading-relaxed">
+                    인기 있는 도시를 선택하거나 원하는 여행 조건을 알려주세요.
+                  </p>
+                </div>
+
+                <div class="flex items-center gap-3 overflow-x-auto no-scrollbar py-3 px-1">
+                  ${DESTINATIONS.overseas.slice(0, 4).map((city) => `
+                    <button
+                      onclick="state.selectedDest='${city.name}'; state.screen='date'; render();"
+                      class="relative w-[132px] h-[132px] rounded-full overflow-hidden shrink-0 shadow-md border-2 border-white group"
+                    >
+                      <img src="${city.photo}" alt="${city.name}" class="w-full h-full object-cover group-hover:scale-105 transition" />
+                      <div class="absolute inset-0 bg-gradient-to-t from-black/75 via-black/15 to-transparent flex items-end justify-center pb-3.5 px-2">
+                        <span class="text-white text-xs font-extrabold">${city.name}</span>
+                      </div>
+                    </button>
+                  `).join('')}
+                </div>
+
+                <div class="space-y-3">
+                  <div class="flex gap-2 overflow-x-auto no-scrollbar">
+                    <button onclick="state.screen='dest'; render();" class="px-3.5 py-2 rounded-full bg-[#EBF3FF] text-[#0066FF] text-xs font-bold whitespace-nowrap">
+                      여행지 찾기
+                    </button>
+                    <button onclick="state.screen='dest'; render();" class="px-3.5 py-2 rounded-full bg-[#F4F4F5] text-[#37383C] text-xs font-bold whitespace-nowrap">
+                      취향대로 여행 일정 짜기
+                    </button>
+                  </div>
+
+                  <button
+                    onclick="state.screen='dest'; render();"
+                    class="w-full py-3.5 rounded-[14px] bg-[#0066FF] hover:bg-[#0052CC] text-white text-sm font-bold shadow-sm transition"
+                  >
+                    새 여행 일정 시작하기
+                  </button>
+                </div>
+              </div>
+            ` : ''}
+
+            <!-- SCREEN 2: 목적지 선택 -->
+            ${state.screen === 'dest' ? `
+              <div class="flex-1 flex flex-col overflow-hidden">
+                <div class="px-4 py-3 border-b border-[#ECECED] flex items-center gap-2">
+                  <button onclick="state.screen='landing'; render();" class="p-1 text-[#171719]">←</button>
+                  <input
+                    type="text"
+                    value="${state.searchQuery}"
+                    oninput="state.searchQuery=this.value; render();"
+                    placeholder="어디로 떠나시나요? (예: 후쿠오카)"
+                    class="flex-1 px-3 py-2 rounded-[10px] bg-[#F4F4F5] text-xs font-semibold focus:outline-none"
+                  />
+                </div>
+                <div class="grid grid-cols-2 border-b border-[#ECECED] text-xs font-bold">
+                  <button onclick="state.destTab='overseas'; render();" class="py-2.5 border-b-2 ${state.destTab === 'overseas' ? 'border-[#0066FF] text-[#0066FF]' : 'border-transparent text-[#878A93]'}">해외도시</button>
+                  <button onclick="state.destTab='domestic'; render();" class="py-2.5 border-b-2 ${state.destTab === 'domestic' ? 'border-[#0066FF] text-[#0066FF]' : 'border-transparent text-[#878A93]'}">국내도시</button>
+                </div>
+                <div class="flex-1 overflow-y-auto divide-y divide-[#F4F4F5] px-4">
+                  ${(DESTINATIONS[state.destTab] || [])
+                    .filter((c) => !state.searchQuery.trim() || c.name.includes(state.searchQuery.trim()))
+                    .map((city) => `
+                      <button
+                        onclick="state.selectedDest='${city.name}'; state.screen='date'; render();"
+                        class="w-full py-3 flex items-center gap-3 text-left hover:bg-[#F7F7F8]"
+                      >
+                        <img src="${city.photo}" alt="${city.name}" class="w-11 h-11 rounded-full object-cover shrink-0" />
+                        <div class="min-w-0 flex-1">
+                          <div class="text-sm font-bold text-[#171719]">${city.name}</div>
+                          <div class="text-[11px] text-[#878A93] truncate">${city.sub}</div>
+                        </div>
+                        <span class="text-xs font-bold text-[#0066FF]">선택</span>
+                      </button>
+                    `).join('')}
+                </div>
+              </div>
+            ` : ''}
+
+            <!-- SCREEN 3: 기간 선택 -->
+            ${state.screen === 'date' ? `
+              <div class="flex-1 flex flex-col justify-between overflow-hidden">
+                <div class="px-4 py-3 flex items-center justify-between border-b border-[#ECECED]">
+                  <button onclick="state.screen='dest'; render();" class="p-1 text-[#171719]">←</button>
+                  <span class="text-xs font-bold text-[#0066FF]">${state.selectedDest}</span>
+                </div>
+                <div class="px-5 py-3 flex-1 overflow-y-auto space-y-3">
+                  <div>
+                    <h3 class="font-display text-lg font-extrabold text-[#171719]">여행 기간을 선택해 주세요</h3>
+                    <p class="text-[11px] text-[#878A93]">날짜를 클릭하거나 드래그하여 기간을 지정할 수 있어요.</p>
+                  </div>
+                  <div class="flex items-center justify-between pt-1">
+                    <span class="text-sm font-extrabold">2026년 ${state.calendarMonth + 1}월</span>
+                    <div class="flex gap-1">
+                      <button onclick="state.calendarMonth=10; render();" class="px-2 py-1 text-[11px] rounded border ${state.calendarMonth === 10 ? 'border-[#0066FF] text-[#0066FF] font-bold' : 'border-[#E1E2E4]'}">11월</button>
+                      <button onclick="state.calendarMonth=11; render();" class="px-2 py-1 text-[11px] rounded border ${state.calendarMonth === 11 ? 'border-[#0066FF] text-[#0066FF] font-bold' : 'border-[#E1E2E4]'}">12월</button>
+                    </div>
+                  </div>
+                  <div class="grid grid-cols-7 text-center text-[11px] font-bold text-[#878A93]">
+                    <span class="text-[#FF4242]">일</span><span>월</span><span>화</span><span>수</span><span>목</span><span>금</span><span class="text-[#0066FF]">토</span>
+                  </div>
+                  <div class="grid grid-cols-7 gap-y-1 text-center">
+                    ${renderMonthCalendar()}
+                  </div>
+                </div>
+                <div class="p-4 border-t border-[#ECECED]">
+                  <button
+                    onclick="state.screen='departure'; render();"
+                    class="w-full py-3.5 rounded-[14px] bg-[#0066FF] text-white text-xs font-bold"
+                  >
+                    ${formatDateDot(state.startDate)} - ${String(state.endDate.getMonth() + 1).padStart(2, '0')}.${String(state.endDate.getDate()).padStart(2, '0')} (${getDurationLabel()}) 선택 완료
+                  </button>
+                </div>
+              </div>
+            ` : ''}
+
+            <!-- SCREEN 4: 출발지 선택 -->
+            ${state.screen === 'departure' ? `
+              <div class="flex-1 flex flex-col justify-between p-5">
+                <div class="flex items-center justify-between">
+                  <button onclick="state.screen='date'; render();" class="p-1">←</button>
+                  <span class="text-xs font-extrabold text-[#0066FF]">1/4</span>
+                </div>
+                <div class="space-y-4 my-auto">
+                  <div class="text-center">
+                    <h3 class="font-display text-lg font-extrabold text-[#171719]">어디에서 출발하시나요?</h3>
+                    <p class="text-xs text-[#878A93] mt-1">출발 공항 기준으로 최적 항공·도착 동선을 계산해요.</p>
+                  </div>
+                  <div class="space-y-2.5">
+                    ${DEPARTURES.map((dep) => {
+                      const active = state.selectedDeparture === dep.name;
+                      return `
+                        <button
+                          onclick="state.selectedDeparture='${dep.name}'; render();"
+                          class="w-full p-3.5 rounded-[14px] border text-left flex items-center justify-between ${
+                            active ? 'border-[#0066FF] bg-[#EBF3FF]/60' : 'border-[#E1E2E4] bg-white'
+                          }"
+                        >
+                          <div>
+                            <div class="text-sm font-bold ${active ? 'text-[#0066FF]' : 'text-[#171719]'}">${dep.name}</div>
+                            <div class="text-[11px] text-[#878A93]">${dep.sub}</div>
+                          </div>
+                          ${active ? '<span class="text-[#0066FF] font-extrabold">✓</span>' : ''}
+                        </button>
+                      `;
+                    }).join('')}
+                  </div>
+                </div>
+                <button onclick="state.screen='companion'; render();" class="w-full py-3.5 rounded-[14px] bg-[#0066FF] text-white text-sm font-bold">다음</button>
+              </div>
+            ` : ''}
+
+            <!-- SCREEN 5: 동행 선택 -->
+            ${state.screen === 'companion' ? `
+              <div class="flex-1 flex flex-col justify-between p-5">
+                <div class="flex items-center justify-between">
+                  <button onclick="state.screen='departure'; render();" class="p-1">←</button>
+                  <span class="text-xs font-extrabold text-[#0066FF]">2/4</span>
+                </div>
+                <div class="space-y-4 my-auto text-center">
+                  <div>
+                    <h3 class="font-display text-lg font-extrabold text-[#171719]">누구와 떠나나요?</h3>
+                    <p class="text-xs text-[#878A93] mt-1">다중 선택이 가능해요.</p>
+                  </div>
+                  <div class="grid grid-cols-2 gap-2.5">
+                    ${COMPANIONS.map((c) => {
+                      const active = state.companions.includes(c);
+                      return `
+                        <button
+                          onclick="toggleMultiOption('companions', '${c}')"
+                          class="py-3.5 rounded-full text-xs font-bold ${
+                            active ? 'bg-[#0066FF] text-white' : 'bg-[#F4F4F5] text-[#37383C]'
+                          }"
+                        >${c}</button>
+                      `;
+                    }).join('')}
+                  </div>
+                </div>
+                <button onclick="state.screen='vibe'; render();" class="w-full py-3.5 rounded-[14px] bg-[#0066FF] text-white text-sm font-bold">다음</button>
+              </div>
+            ` : ''}
+
+            <!-- SCREEN 6: 스타일 선택 -->
+            ${state.screen === 'vibe' ? `
+              <div class="flex-1 flex flex-col justify-between p-5 overflow-y-auto">
+                <div class="flex items-center justify-between">
+                  <button onclick="state.screen='companion'; render();" class="p-1">←</button>
+                  <span class="text-xs font-extrabold text-[#0066FF]">3/4</span>
+                </div>
+                <div class="space-y-4 my-auto text-center">
+                  <div>
+                    <h3 class="font-display text-lg font-extrabold text-[#171719]">선호하는 여행 스타일은?</h3>
+                    <p class="text-xs text-[#878A93] mt-1">다중 선택이 가능해요.</p>
+                  </div>
+                  <div class="grid grid-cols-2 gap-2">
+                    ${VIBES.map((v) => {
+                      const active = state.vibes.includes(v);
+                      return `
+                        <button
+                          onclick="toggleMultiOption('vibes', '${v}')"
+                          class="py-3 px-2.5 rounded-full text-[11.5px] font-bold ${
+                            active ? 'bg-[#0066FF] text-white' : 'bg-[#F4F4F5] text-[#37383C]'
+                          }"
+                        >${v}</button>
+                      `;
+                    }).join('')}
+                  </div>
+                </div>
+                <button onclick="state.screen='copilot'; render();" class="w-full py-3.5 rounded-[14px] bg-[#0066FF] text-white text-sm font-bold">다음</button>
+              </div>
+            ` : ''}
+
+            <!-- SCREEN 7: 4/4 우연성 비율 설정 & 알고리즘 투명성 안내 (조건 C 핵심) -->
+            ${state.screen === 'copilot' ? `
+              <div class="flex-1 flex flex-col justify-between p-5 overflow-y-auto">
+                <div class="flex items-center justify-between">
+                  <button onclick="state.screen='vibe'; render();" class="p-1">←</button>
+                  <span class="text-xs font-extrabold text-[#0066FF]">4/4</span>
+                </div>
+
+                <div class="space-y-4 my-auto">
+                  <div class="text-center">
+                    <h3 class="font-display text-lg font-extrabold text-[#171719]">
+                      우연한 발견을 위한 여백 설정
+                    </h3>
+                    <p class="text-xs text-[#878A93] mt-1">
+                      ${state.selectedDeparture} 출발 · ${state.selectedDest} · ${getDurationLabel()}
+                    </p>
+                  </div>
+
+                  <!-- 우연한 발견 여백 비율 슬라이더 -->
+                  <div class="p-4 rounded-[16px] bg-[#F7F7F8] border border-[#E1E2E4] space-y-2.5">
+                    <div class="flex items-center justify-between">
+                      <span class="text-xs font-bold text-[#171719]">즉흥 산책 · 우연한 발견 여백 비율</span>
+                      <span class="text-sm font-extrabold text-[#0066FF]">${state.serendipityPercent}%</span>
+                    </div>
+
+                    <input
+                      type="range"
+                      min="0"
+                      max="50"
+                      step="10"
+                      value="${state.serendipityPercent}"
+                      oninput="state.serendipityPercent = Number(this.value); state.hasAdjustedSlider = true; render();"
+                      class="w-full montage-slider"
+                    />
+
+                    <!-- 비율 시각 바 -->
+                    <div class="h-2.5 w-full rounded-full overflow-hidden flex bg-[#E8E9EB]">
+                      <div style="width:${100 - state.serendipityPercent}%" class="bg-[#0066FF] transition-all"></div>
+                      <div style="width:${state.serendipityPercent}%" class="bg-[#FF9200] transition-all"></div>
+                    </div>
+
+                    <div class="flex justify-between text-[10.5px] font-bold">
+                      <span class="text-[#0066FF]">● 추천 일정 ${100 - state.serendipityPercent}%</span>
+                      <span class="text-[#FF9200]">● 우연한 발견 여백 ${state.serendipityPercent}%</span>
+                    </div>
+
+                    <p class="text-[11px] text-[#37383C] leading-relaxed pt-1">
+                      ${state.serendipityPercent === 0
+                        ? '모든 시간대에 구체적인 추천 후보를 배치하여 빈틈없이 구성합니다.'
+                        : `하루 일정의 <strong>${state.serendipityPercent}%</strong>는 특정 가게를 정하지 않고, 현지 골목에서 발길 닿는 대로 카페나 상점을 발견할 수 있도록 비워둡니다.`}
+                    </p>
+                  </div>
+
+                  <!-- 알고리즘 투명성 안내 배너 -->
+                  <div class="p-3.5 rounded-[14px] bg-[#EBF3FF]/65 border border-[#B8D6FF] space-y-1">
+                    <div class="text-[11px] font-extrabold text-[#0066FF]">추천 알고리즘 기준 안내</div>
+                    <p class="text-[11px] text-[#37383C] leading-relaxed">
+                      • <strong>식사·주요 시간:</strong> 취향 키워드 기반 후보 3곳을 제안해 직접 제외·확정합니다.<br/>
+                      • <strong>여백 시간(${state.serendipityPercent}%):</strong> 뻔한 관광지 대신 반경 500m 산책 구역과 로컬 힌트만 제공합니다.
+                    </p>
+                  </div>
+                </div>
+
+                <button
+                  onclick="openResultForConditionC()"
+                  class="w-full py-3.5 rounded-[14px] bg-[#0066FF] hover:bg-[#0052CC] text-white text-sm font-bold shadow-sm transition"
+                >
+                  여백 ${state.serendipityPercent}% 반영해 일정 받기
+                </button>
+              </div>
+            ` : ''}
+
+            <!-- SCREEN 8: 추천 일정 타임라인 (조건 C: 여백 블록 + 후보 제외/확정) -->
+            ${state.screen === 'result' && currentDayObj ? `
+              <div class="flex-1 flex flex-col overflow-hidden relative">
+                <!-- 상단 바 -->
+                <div class="px-4 py-2.5 border-b border-[#ECECED] flex items-center justify-between bg-white shrink-0">
+                  <button onclick="state.screen='copilot'; render();" class="text-xs font-bold text-[#37383C]">← 비율</button>
+                  <div class="text-center">
+                    <div class="text-xs font-extrabold text-[#171719]">[${state.selectedDest}] 맞춤 일정</div>
+                    <div class="text-[10px] text-[#878A93]">여백 ${state.serendipityPercent}% · 확정 ${state.telemetry.confirmCount}건</div>
+                  </div>
+                  <span class="text-[10px] font-extrabold px-2 py-0.5 rounded bg-[#FFF4E5] text-[#FF9200]">여백 ${state.serendipityPercent}%</span>
+                </div>
+
+                <!-- 스크롤 타임라인 영역 -->
+                <div id="result-scroll-area" class="flex-1 overflow-y-auto no-scrollbar pb-8">
+                  <div class="px-4 pt-3 pb-2.5 text-center">
+                    <h3 class="font-display text-base font-extrabold text-[#171719]">
+                      <span class="text-[#0066FF]">선택과 우연</span>이 어우러진 일정입니다.
+                    </h3>
+                    <p class="text-[11px] text-[#878A93] mt-0.5">후보 확정과 비워둔 골목 산책 힌트를 함께 확인해 보세요</p>
+                  </div>
+
+                  <!-- 지도 프리뷰 -->
+                  ${renderRouteMapPreview(currentDayObj)}
+
+                  <!-- Day 탭 -->
+                  <div class="px-4 py-2.5 flex gap-1.5 overflow-x-auto no-scrollbar border-b border-[#ECECED] bg-white sticky top-0 z-10">
+                    ${state.itineraryDays.map((d) => `
+                      <button
+                        onclick="state.activeDay=${d.dayNumber}; render();"
+                        class="px-3.5 py-1.5 rounded-full text-xs font-extrabold shrink-0 ${
+                          state.activeDay === d.dayNumber ? 'bg-[#0066FF] text-white' : 'bg-[#F4F4F5] text-[#878A93]'
+                        }"
+                      >Day ${d.dayNumber}</button>
+                    `).join('')}
+                  </div>
+
+                  <!-- 타임라인 블록 리스트 -->
+                  <div class="px-4 pt-3 space-y-3.5">
+                    ${currentDayObj.blocks.map((block, bIdx) => {
+                      if (block.type === 'anchor') {
+                        return `
+                          <div class="flex gap-2.5 min-w-0">
+                            <div class="flex flex-col items-center">
+                              <div class="w-5 h-5 rounded-full bg-[#0066FF] text-white text-[10px] font-extrabold flex items-center justify-center shrink-0">${bIdx + 1}</div>
+                              <div class="w-[1.5px] flex-1 bg-[#E1E2E4] my-1"></div>
+                            </div>
+                            <div class="flex-1 min-w-0 p-3 rounded-[14px] border border-[#E1E2E4] bg-white">
+                              <div class="flex items-center gap-2.5 min-w-0">
+                                <img src="${block.photo}" alt="${block.title}" class="w-11 h-11 rounded-[10px] object-cover shrink-0" />
+                                <div class="min-w-0 flex-1">
+                                  <div class="text-[10px] font-bold text-[#878A93]">${block.label} · ${block.time}</div>
+                                  <div class="text-xs font-bold text-[#171719] truncate">${block.title}</div>
+                                </div>
+                              </div>
+                            </div>
+                          </div>
+                        `;
+                      }
+
+                      if (block.type === 'serendipity') {
+                        const hintsOpen = !!state.revealedHintsMap[block.id];
+                        return `
+                          <div class="flex gap-2.5 min-w-0">
+                            <div class="flex flex-col items-center">
+                              <div class="w-5 h-5 rounded-full bg-[#FF9200] text-white text-[10px] font-extrabold flex items-center justify-center shrink-0">${bIdx + 1}</div>
+                              <div class="w-[1.5px] flex-1 bg-[#FFD699] my-1"></div>
+                            </div>
+                            <div class="flex-1 min-w-0 space-y-1.5">
+                              <div class="flex items-center justify-between">
+                                <span class="text-[11px] font-bold text-[#FF9200]">${block.label} · ${block.time}</span>
+                                <span class="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-[#FFF4E5] text-[#FF9200]">비워둔 여백</span>
+                              </div>
+                              <div class="p-3.5 rounded-[14px] border-2 border-dashed border-[#FFB84D] bg-[#FFF4E5]/45 space-y-2">
+                                <div class="text-xs font-extrabold text-[#171719]">${block.title}</div>
+                                <div class="text-[11px] font-semibold text-[#37383C]">📍 ${block.zone}</div>
+                                <p class="text-[11px] text-[#37383C] leading-relaxed">${block.note}</p>
+
+                                <button
+                                  onclick="toggleSerendipityHints('${block.id}')"
+                                  class="px-3 py-1.5 rounded-full bg-white border border-[#FFB84D] text-[11px] font-bold text-[#B36200] hover:bg-[#FFF4E5] transition"
+                                >
+                                  ✨ ${hintsOpen ? '산책 힌트 접기' : '현지 산책 힌트 살짝 보기'}
+                                </button>
+
+                                ${hintsOpen ? `
+                                  <div class="p-2.5 rounded-[10px] bg-white/95 border border-[#FFE0B2] space-y-1.5">
+                                    ${(block.hints || []).map((h) => `
+                                      <div class="text-[11px] text-[#37383C] leading-snug flex items-start gap-1.5">
+                                        <span class="text-[#FF9200] font-bold">•</span>
+                                        <span>${h}</span>
+                                      </div>
+                                    `).join('')}
+                                  </div>
+                                ` : ''}
+                              </div>
+                            </div>
+                          </div>
+                        `;
+                      }
+
+                      const visibleCands = (block.candidates || []).filter((c) => !(block.dismissedIds || []).includes(c.id));
+                      return `
+                        <div class="flex gap-2.5 min-w-0">
+                          <div class="flex flex-col items-center">
+                            <div class="w-5 h-5 rounded-full bg-[#0066FF] text-white text-[10px] font-extrabold flex items-center justify-center shrink-0">${bIdx + 1}</div>
+                            ${bIdx < currentDayObj.blocks.length - 1 ? '<div class="w-[1.5px] flex-1 bg-[#E1E2E4] my-1"></div>' : ''}
+                          </div>
+                          <div class="flex-1 min-w-0 space-y-2">
+                            <div class="flex items-center justify-between">
+                              <span class="text-[11px] font-bold text-[#37383C]">${block.label} · ${block.time}</span>
+                              <span class="text-[10.5px] font-bold text-[#0066FF]">
+                                ${block.selectedCandidateId ? '✓ 선택 완료' : `후보 ${visibleCands.length}곳`}
+                              </span>
+                            </div>
+                            ${visibleCands.map((cand) => {
+                              const isChosen = block.selectedCandidateId === cand.id;
+                              return `
+                                <div class="p-3 rounded-[14px] border ${
+                                  isChosen ? 'border-[#0066FF] bg-[#EBF3FF]/35 shadow-xs' : 'border-[#E1E2E4] bg-white'
+                                } space-y-2 overflow-hidden">
+                                  <div class="flex items-center gap-2.5 min-w-0">
+                                    <img src="${cand.photo}" alt="${cand.name}" class="w-12 h-12 rounded-[10px] object-cover shrink-0" />
+                                    <div class="min-w-0 flex-1">
+                                      <div class="text-[10px] text-[#878A93] truncate">${cand.category} · ${cand.distance}</div>
+                                      <div class="text-xs font-bold text-[#171719] truncate">${cand.name}</div>
+                                    </div>
+                                  </div>
+                                  <p class="text-[11px] text-[#37383C] bg-[#F7F7F8] p-2 rounded-[8px] leading-snug">${cand.reason}</p>
+                                  <div class="flex justify-end gap-1.5 pt-0.5">
+                                    <button
+                                      onclick="dismissCandidate('${block.id}', '${cand.id}')"
+                                      class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-[#F4F4F5] text-[#878A93] hover:bg-[#FFECEC] hover:text-[#FF4242] transition"
+                                    >제외</button>
+                                    <button
+                                      onclick="selectCandidate('${block.id}', '${cand.id}')"
+                                      class="px-3 py-1 rounded-full text-[11px] font-bold transition ${
+                                        isChosen ? 'bg-[#0066FF] text-white' : 'bg-[#EBF3FF] text-[#0066FF] hover:bg-[#0066FF] hover:text-white'
+                                      }"
+                                    >${isChosen ? '✓ 확정됨' : '확정'}</button>
+                                  </div>
+                                </div>
+                              `;
+                            }).join('')}
+                          </div>
+                        </div>
+                      `;
+                    }).join('')}
+                  </div>
+                </div>
+              </div>
+            ` : ''}
+          </div>
+        </main>
+      `;
+    }
+
+    // =========================================================================
+    // 6. 인터랙션 핸들러 & 조건 C 일정 생성 & 설문 전송
+    // =========================================================================
+    function handleCalDown(dayNum) {
+      const clicked = new Date(2026, state.calendarMonth, dayNum);
+      state.isDraggingCalendar = true;
+      state.dragAnchorDate = clicked;
+      state.startDate = clicked;
+      state.endDate = clicked;
+      render();
+    }
+
+    function handleCalEnter(dayNum) {
+      if (!state.isDraggingCalendar || !state.dragAnchorDate) return;
+      const hovered = new Date(2026, state.calendarMonth, dayNum);
+      if (hovered < state.dragAnchorDate) {
+        state.startDate = hovered;
+        state.endDate = state.dragAnchorDate;
+      } else {
+        state.startDate = state.dragAnchorDate;
+        state.endDate = hovered;
+      }
+      render();
+    }
+
+    window.addEventListener('mouseup', () => {
+      state.isDraggingCalendar = false;
+    });
+
+    function toggleMultiOption(key, value) {
+      const list = state[key] || [];
+      if (list.includes(value)) {
+        if (list.length > 1) {
+          state[key] = list.filter((item) => item !== value);
+        }
+      } else {
+        state[key] = [...list, value];
+      }
+      render();
+    }
+
+    function buildItineraryForConditionC() {
+      const totalDays = getTotalDays();
+      const dest = state.selectedDest;
+      const dep = state.selectedDeparture;
+      const compText = state.companions.join('·');
+      const vibeText = state.vibes[0] || '로컬 미식';
+      const hasSerendipity = state.serendipityPercent >= 10;
+      const days = [];
+
+      for (let d = 1; d <= totalDays; d++) {
+        const afternoonBlock = hasSerendipity
+          ? {
+              id: `d${d}-serendipity`,
+              type: 'serendipity',
+              time: '14:30',
+              label: '우연한 발견 여백 시간',
+              title: `${dest} 로컬 골목 자유 산책 & 즉흥 탐험`,
+              zone: `${dest} 중심 골목 ~ 수변·공원 일대 (반경 500m)`,
+              note: `정해진 가게 대신 설정하신 여백 비율(${state.serendipityPercent}%)만큼 발길 닿는 대로 현지 분위기를 탐색해 보세요.`,
+              x: 68,
+              y: 56,
+              hints: [
+                `메인 대로에서 한 블록 안쪽, 간판이 작아 그냥 지나치기 쉬운 ${dest} 로컬 로스터리 카페 들르기`,
+                `예약 없이 편하게 구경할 수 있는 독립 서점·빈티지 소품샵 산책하기`
+              ]
+            }
+          : {
+              id: `d${d}-cafe`,
+              type: 'choice',
+              time: '14:30',
+              label: '오후 카페 & 산책 후보 고르기',
+              selectedCandidateId: null,
+              dismissedIds: [],
+              x: 68,
+              y: 56,
+              candidates: [
+                {
+                  id: `d${d}-cafe-c1`,
+                  name: `${dest} 오호리 수변 로스터리 & 갤러리 카페`,
+                  category: '카페 · 휴식',
+                  distance: '도보 8분',
+                  photo: 'https://images.unsplash.com/photo-1554118811-1e0d58224f24?auto=format&fit=crop&w=400&q=80',
+                  reason: '호수 풍경을 바라보며 조용히 커피 한 잔 즐기기 좋은 로컬 로스터리예요.'
+                },
+                {
+                  id: `d${d}-cafe-c2`,
+                  name: `야쿠인 독립 서점 & 핸드드립 바`,
+                  category: '문화 · 편집숍',
+                  distance: '도보 9분',
+                  photo: 'https://images.unsplash.com/photo-1507842217343-583bb7270b66?auto=format&fit=crop&w=400&q=80',
+                  reason: `${dest} 현지 크리에이터들이 즐겨 찾는 감성 골목의 작은 복합문화공간이에요.`
+                }
+              ]
+            };
+
+        days.push({
+          dayNumber: d,
+          blocks: [
+            {
+              id: `d${d}-anchor`,
+              type: 'anchor',
+              time: d === 1 ? '10:30' : '10:00',
+              label: d === 1 ? `${dep} 출발 → ${dest} 도착` : '오전 거점 출발',
+              title: d === 1 ? `${dest} 공항 도착 및 도심 이동` : `${dest} 중심가 로컬 산책 시작`,
+              photo: 'https://images.unsplash.com/photo-1578469645742-46cae010e5d4?auto=format&fit=crop&w=400&q=80',
+              x: 20,
+              y: 62
+            },
+            {
+              id: `d${d}-lunch`,
+              type: 'choice',
+              time: '12:15',
+              label: '점심 식사 후보 고르기',
+              selectedCandidateId: null,
+              dismissedIds: [],
+              x: 45,
+              y: 38,
+              candidates: [
+                {
+                  id: `d${d}-lunch-c1`,
+                  name: `${dest} 하카타 골목 제철 정식 & 모츠나베`,
+                  category: '로컬 다이닝',
+                  distance: '거점 도보 6분',
+                  photo: 'https://images.unsplash.com/photo-1569718212165-3a8278d5f624?auto=format&fit=crop&w=400&q=80',
+                  reason: `${compText} 여행과 '${vibeText}' 취향에 어울리는 현지 단골 비중이 높은 식당이에요.`
+                },
+                {
+                  id: `d${d}-lunch-c2`,
+                  name: `텐진 수제 우동 & 덴푸라 키친`,
+                  category: '캐주얼 일식',
+                  distance: '거점 도보 8분',
+                  photo: 'https://images.unsplash.com/photo-1552611052-33e04de081de?auto=format&fit=crop&w=400&q=80',
+                  reason: '회전율이 빨라 대기 부담이 적고, 식사 후 바로 오후 산책 구역으로 이동하기 좋아요.'
+                },
+                {
+                  id: `d${d}-lunch-c3`,
+                  name: `다이묘 골목 내추럴 브런치 & 델리`,
+                  category: '브런치 · 카페',
+                  distance: '거점 도보 10분',
+                  photo: 'https://images.unsplash.com/photo-1525351484163-7529414342d8?auto=format&fit=crop&w=400&q=80',
+                  reason: '여유로운 창가 좌석과 감각적인 플레이팅으로 사진 남기기 좋은 공간이에요.'
+                }
+              ]
+            },
+            afternoonBlock,
+            {
+              id: `d${d}-dinner`,
+              type: 'choice',
+              time: '18:30',
+              label: '저녁 식사 & 야경 후보 고르기',
+              selectedCandidateId: null,
+              dismissedIds: [],
+              x: 84,
+              y: 32,
+              candidates: [
+                {
+                  id: `d${d}-dinner-c1`,
+                  name: `${dest} 나카스 강변 야타이 & 로컬 다이닝 바`,
+                  category: '저녁 · 야경',
+                  distance: '도보 7분',
+                  photo: 'https://images.unsplash.com/photo-1514933651103-005eec06c04b?auto=format&fit=crop&w=400&q=80',
+                  reason: '오후 산책이 끝나는 지점과 가까워 이동이 편하고 현지 밤 문화를 생생하게 즐길 수 있어요.'
+                },
+                {
+                  id: `d${d}-dinner-c2`,
+                  name: `하카타 숯불 야키토리 & 사케 주점`,
+                  category: '로컬 맛집',
+                  distance: '도보 6분',
+                  photo: 'https://images.unsplash.com/photo-1555939594-58d7cb561ad1?auto=format&fit=crop&w=400&q=80',
+                  reason: `${compText} 식사하기 좋은 아늑한 카운터 좌석과 제철 꼬치 요리가 일품이에요.`
+                },
+                {
+                  id: `d${d}-dinner-c3`,
+                  name: `모모치 해변 루프탑 비스트로`,
+                  category: '야경 다이닝',
+                  distance: '도보 12분',
+                  photo: 'https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?auto=format&fit=crop&w=400&q=80',
+                  reason: '탁 트인 바다 야경을 내려다보며 하루를 여유롭게 마무리할 수 있어요.'
+                }
+              ]
+            }
+          ]
+        });
+      }
+      return days;
+    }
+
+    function openResultForConditionC() {
+      state.itineraryDays = buildItineraryForConditionC();
+      state.activeDay = 1;
+      state.screen = 'result';
+      render();
+      showToast(`우연한 발견 여백 ${state.serendipityPercent}%가 반영된 일정이 생성되었습니다!`);
+    }
+
+    function toggleSerendipityHints(blockId) {
+      const nextState = !state.revealedHintsMap[blockId];
+      state.revealedHintsMap[blockId] = nextState;
+      if (nextState) {
+        state.telemetry.serendipityViews += 1;
+      }
+      render();
+    }
+
+    function dismissCandidate(blockId, candidateId) {
+      const dayObj = state.itineraryDays.find((d) => d.dayNumber === state.activeDay);
+      if (!dayObj) return;
+      const block = dayObj.blocks.find((b) => b.id === blockId);
+      if (!block) return;
+
+      const visibleCount = (block.candidates || []).filter((c) => !(block.dismissedIds || []).includes(c.id)).length;
+      if (visibleCount <= 1) {
+        showToast('최소 1개의 후보는 남겨두어야 합니다.');
+        return;
+      }
+
+      if (!block.dismissedIds.includes(candidateId)) {
+        block.dismissedIds.push(candidateId);
+        if (block.selectedCandidateId === candidateId) {
+          block.selectedCandidateId = null;
+        }
+        state.telemetry.dismissCount += 1;
+        render();
+        showToast('후보에서 제외했습니다.');
+      }
+    }
+
+    function selectCandidate(blockId, candidateId) {
+      const dayObj = state.itineraryDays.find((d) => d.dayNumber === state.activeDay);
+      if (!dayObj) return;
+      const block = dayObj.blocks.find((b) => b.id === blockId);
+      if (!block) return;
+
+      const wasUnselected = !block.selectedCandidateId;
+      block.selectedCandidateId = candidateId;
+      if (wasUnselected) {
+        state.telemetry.confirmCount += 1;
+      }
+      render();
+      showToast('선택한 장소가 일정에 확정되었습니다!');
+    }
+
+    function setSurveyAnswer(qId, score) {
+      state.surveyAnswers[qId] = score;
+      render();
+    }
+
+    async function submitSurvey() {
+      const unanswered = SURVEY_ITEMS.filter((item) => !state.surveyAnswers[item.id]);
+      if (unanswered.length > 0) {
+        showToast(`아직 응답하지 않은 문항이 ${unanswered.length}개 있습니다.`);
+        return;
+      }
+
+      state.isSubmittingSurvey = true;
+      state.timerRunning = false;
+      render();
+
+      const payload = {
+        participant_name: state.participantName || '익명참가자',
+        condition: 'C',
+        elapsed_sec: state.elapsedSec,
+        dismiss_count: state.telemetry.dismissCount,
+        confirm_count: state.telemetry.confirmCount,
+        serendipity_percent: state.serendipityPercent,
+        ...state.surveyAnswers
+      };
+
+      try {
+        if (state.googleWebhookUrl) {
+          await fetch(state.googleWebhookUrl, {
+            method: 'POST',
+            mode: 'no-cors',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+          });
+        }
+      } catch (err) {
+        console.error('Webhook submit error:', err);
+      }
+
+      state.isSubmittingSurvey = false;
+      state.surveySubmitted = true;
+      render();
+    }
+
+    function render() {
+      const root = document.getElementById('app');
+      if (!root) return;
+      const isSurveyOnly = state.leftTab === 'survey';
+      root.innerHTML = `
+        ${renderLeftPanel()}
+        ${isSurveyOnly ? '' : renderMobilePrototype()}
+      `;
+    }
+
+    render();
+    if (!state.hasEnteredName) {
+      renderWelcomeGate();
+    }
+  </script>
+</body>
+</html>
